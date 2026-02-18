@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/><title>Settings</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#0b0d12; color:#e0e6f0; font-family:system-ui,sans-serif; padding:20px 40px; }
+h1 { font-size:24px; margin-bottom:20px; }
+.section { background:#0f1923; border:1px solid#1e2d3d; border-radius:8px; padding:20px; margin-bottom:16px; }
+.section h2 { font-size:16px; margin-bottom:12px; }
+label { display:block; margin-bottom:10px; }
+input[type=checkbox] { margin-right:8px; }
+input[type=number] { background:#0d1117; border:1px solid #1e2d3d; color:#e0e6f0; padding:6px 10px; border-radius:4px; width:100px; }
+.btn { background:#00ff88; color:#000; border:none; padding:10px 20px; border-radius:6px; font-weight:700; cursor:pointer; margin-top:12px; }
+.btn:hover { background:#00d06a; }
+</style>
+</head><body>
+<h1>⚙ EndpointRadar Pro Settings</h1>
+
+<div class="section">
+<h2>Endpoint Verification</h2>
+<label><input type="checkbox" id="verifyEndpoints" checked/> Enable endpoint verification</label>
+<label>Rate limit (ms): <input type="number" id="verifyRateLimit" value="100" min="10" max="5000"/></label>
+<label><input type="checkbox" id="verifyGET" checked/> Test GET</label>
+<label><input type="checkbox" id="verifyHEAD" checked/> Test HEAD</label>
+</div>
+
+<div class="section">
+<h2>Appearance</h2>
+<label><input type="radio" name="theme" value="dark" checked/> Dark theme</label>
+<label><input type="radio" name="theme" value="light"/> Light theme</label>
+</div>
+
+<button class="btn" id="saveBtn">Save Settings</button>
+<div id="msg" style="margin-top:10px;color:#00ff88"></div>
+
+<script>
+chrome.runtime.sendMessage({type:'GET_SETTINGS'}, ({settings}) => {
+  if (settings) {
+    document.getElementById('verifyEndpoints').checked = settings.verifyEndpoints;
+    document.getElementById('verifyRateLimit').value = settings.verifyRateLimit;
+    document.getElementById('verifyGET').checked = settings.verifyMethods.includes('GET');
+    document.getElementById('verifyHEAD').checked = settings.verifyMethods.includes('HEAD');
+    document.querySelector(`[name=theme][value="${settings.theme}"]`).checked = true;
+  }
+});
+
+document.getElementById('saveBtn').addEventListener('click', () => {
+  const methods = [];
+  if (document.getElementById('verifyGET').checked) methods.push('GET');
+  if (document.getElementById('verifyHEAD').checked) methods.push('HEAD');
+  
+  const settings = {
+    verifyEndpoints: document.getElementById('verifyEndpoints').checked,
+    verifyRateLimit: parseInt(document.getElementById('verifyRateLimit').value),
+    verifyMethods: methods,
+    theme: document.querySelector('[name=theme]:checked').value,
+  };
+  
+  chrome.runtime.sendMessage({type:'SAVE_SETTINGS', settings}, () => {
+    document.getElementById('msg').textContent = '✓ Saved';
+    setTimeout(() => { document.getElementById('msg').textContent = ''; }, 2000);
+  });
+});
+</script>
+</body></html>

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EndpointRadar — Results</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: #0f1923;
+      --surface2: #141e2b;
+      --border: #1e2d3d;
+      --border2: #2a3d52;
+      --green: #00ff88;
+      --cyan: #00d4ff;
+      --purple: #a855f7;
+      --yellow: #f59e0b;
+      --red: #e63946;
+      --text: #e0e6f0;
+      --muted: #4a6a8a;
+      --mono: 'Courier New', monospace;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* HEADER */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: sticky; top: 0; z-index: 50;
+    }
+    .logo { font-size: 20px; }
+    header h1 { font-size: 16px; font-weight: 700; }
+    header p { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .header-actions { margin-left: auto; display: flex; gap: 8px; }
+    .btn {
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+    }
+    .btn-export-json { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.3); }
+    .btn-export-csv  { background: rgba(0,212,255,0.1); color: var(--cyan); border: 1px solid rgba(0,212,255,0.3); }
+    .btn-export-txt  { background: rgba(168,85,247,0.1); color: var(--purple); border: 1px solid rgba(168,85,247,0.3); }
+    .btn:hover { filter: brightness(1.2); }
+    .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* STATS BAR */
+    .stats-bar {
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      gap: 24px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .stat {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .stat-num { font-size: 20px; font-weight: 700; }
+    .stat-info { display: flex; flex-direction: column; }
+    .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .c-total    { color: var(--text); }
+    .c-critical { color: var(--red); }
+    .c-high     { color: var(--yellow); }
+    .c-api      { color: var(--cyan); }
+    .c-graphql  { color: var(--purple); }
+    .c-cloud    { color: #22c55e; }
+    .divider { width: 1px; height: 28px; background: var(--border); }
+
+    /* TOOLBAR */
+    .toolbar {
+      padding: 12px 24px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .search-wrap {
+      position: relative; flex: 1; min-width: 200px;
+    }
+    .search-wrap input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 7px 12px 7px 32px;
+      font-size: 12px;
+      outline: none;
+    }
+    .search-wrap input:focus { border-color: var(--cyan); }
+    .search-icon {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 13px;
+    }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border2);
+      background: transparent;
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .filter-btn:hover { color: var(--text); border-color: var(--border); }
+    .filter-btn.active { color: var(--bg); border-color: transparent; }
+    .filter-btn[data-cat="all"].active     { background: var(--text); }
+    .filter-btn[data-cat="secret"].active  { background: var(--red); }
+    .filter-btn[data-cat="cloud"].active   { background: #22c55e; color: #000; }
+    .filter-btn[data-cat="api"].active     { background: var(--cyan); color: #000; }
+    .filter-btn[data-cat="graphql"].active { background: var(--purple); }
+    .filter-btn[data-cat="config"].active  { background: var(--yellow); color: #000; }
+    .filter-btn[data-cat="url"].active     { background: var(--muted); }
+    .filter-btn[data-cat="other"].active   { background: var(--border2); }
+
+    /* MAIN LAYOUT */
+    .main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* FINDINGS TABLE */
+    .findings-pane {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 24px;
+    }
+    .results-count {
+      font-size: 11px; color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    thead th {
+      background: var(--surface);
+      padding: 8px 12px;
+      text-align: left;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0;
+    }
+    thead th:first-child { border-radius: 6px 0 0 0; }
+    thead th:last-child  { border-radius: 0 6px 0 0; }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(30,45,61,0.5);
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    tbody tr:hover { background: var(--surface); }
+    tbody tr.selected { background: rgba(0,212,255,0.06); }
+
+    td {
+      padding: 8px 12px;
+      vertical-align: middle;
+    }
+
+    .sev-badge {
+      font-size: 9px; font-weight: 700;
+      padding: 2px 6px; border-radius: 3px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    .sev-critical { background: rgba(230,57,70,0.15); color: var(--red); border: 1px solid rgba(230,57,70,0.3); }
+    .sev-high     { background: rgba(245,158,11,0.15); color: var(--yellow); border: 1px solid rgba(245,158,11,0.3); }
+    .sev-medium   { background: rgba(0,212,255,0.15); color: var(--cyan); border: 1px solid rgba(0,212,255,0.3); }
+    .sev-low      { background: rgba(74,106,138,0.1); color: var(--muted); border: 1px solid var(--border); }
+
+    .cat-chip {
+      font-size: 9px; padding: 1px 6px; border-radius: 3px;
+      text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .cat-secret  { background: rgba(230,57,70,0.1); color: var(--red); }
+    .cat-cloud   { background: rgba(34,197,94,0.1); color: #22c55e; }
+    .cat-api     { background: rgba(0,212,255,0.1); color: var(--cyan); }
+    .cat-graphql { background: rgba(168,85,247,0.1); color: var(--purple); }
+    .cat-config  { background: rgba(245,158,11,0.1); color: var(--yellow); }
+    .cat-url     { background: rgba(74,106,138,0.1); color: var(--muted); }
+    .cat-other   { background: rgba(42,61,82,0.2); color: #3a5a7a; }
+
+    .val-cell {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #8aa0b8;
+      max-width: 420px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .src-cell {
+      font-size: 10px;
+      color: var(--muted);
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .copy-btn {
+      padding: 3px 8px;
+      font-size: 10px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      border-radius: 4px;
+      cursor: pointer;
+      opacity: 0;
+      transition: all 0.15s;
+    }
+    tr:hover .copy-btn { opacity: 1; }
+    .copy-btn:hover { color: var(--text); border-color: var(--border2); }
+    .copy-btn.copied { color: var(--green); border-color: var(--green); }
+
+    /* DETAIL PANE */
+    .detail-pane {
+      width: 320px;
+      border-left: 1px solid var(--border);
+      background: var(--surface);
+      overflow-y: auto;
+      display: none;
+      flex-direction: column;
+    }
+    .detail-pane.open { display: flex; }
+    .detail-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .detail-header h3 { font-size: 13px; font-weight: 600; }
+    .detail-close {
+      background: none; border: none;
+      color: var(--muted); font-size: 18px; cursor: pointer; line-height: 1;
+    }
+    .detail-close:hover { color: var(--text); }
+    .detail-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .detail-field label {
+      font-size: 10px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.8px;
+      display: block; margin-bottom: 4px;
+    }
+    .detail-field .val {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 10px;
+      word-break: break-all;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .detail-actions {
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 16px; border-top: 1px solid var(--border);
+    }
+    .detail-btn {
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      text-align: left;
+      transition: all 0.15s;
+    }
+    .detail-btn-copy  { background: rgba(0,212,255,0.1); color: var(--cyan); border: 1px solid rgba(0,212,255,0.3); }
+    .detail-btn-open  { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.3); }
+    .detail-btn:hover { filter: brightness(1.2); }
+
+    /* EMPTY */
+    .empty {
+      text-align: center; padding: 60px 24px;
+      color: var(--muted);
+    }
+    .empty .icon { font-size: 48px; margin-bottom: 12px; }
+    .empty h2 { font-size: 16px; margin-bottom: 6px; color: var(--text); }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">⚡</div>
+    <div>
+      <h1>EndpointRadar — Scan Results</h1>
+      <p id="pageUrl">Loading...</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-export-json" id="exportJson" disabled>⬇ JSON</button>
+      <button class="btn btn-export-csv"  id="exportCsv"  disabled>⬇ CSV</button>
+      <button class="btn btn-export-txt"  id="exportTxt"  disabled>⬇ TXT</button>
+    </div>
+  </header>
+
+  <div class="stats-bar" id="statsBar">
+    <div class="stat">
+      <div class="stat-num c-total" id="sTotal">–</div>
+      <div class="stat-info"><span class="stat-label">Total</span></div>
+    </div>
+    <div class="divider"></div>
+    <div class="stat">
+      <div class="stat-num c-critical" id="sSecrets">0</div>
+      <div class="stat-info"><span class="stat-label">Secrets</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-num c-cloud" id="sCloud">0</div>
+      <div class="stat-info"><span class="stat-label">Cloud</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-num c-api" id="sApi">0</div>
+      <div class="stat-info"><span class="stat-label">APIs</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-num c-graphql" id="sGraphql">0</div>
+      <div class="stat-info"><span class="stat-label">GraphQL</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" style="color:#f59e0b" id="sConfig">0</div>
+      <div class="stat-info"><span class="stat-label">Config</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" style="color:#4a6a8a" id="sOther">0</div>
+      <div class="stat-info"><span class="stat-label">URLs</span></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Filter endpoints, types, sources..."/>
+    </div>
+    <div class="filters">
+      <button class="filter-btn active" data-cat="all">ALL</button>
+      <button class="filter-btn" data-cat="secret">SECRETS</button>
+      <button class="filter-btn" data-cat="cloud">CLOUD</button>
+      <button class="filter-btn" data-cat="api">API</button>
+      <button class="filter-btn" data-cat="graphql">GRAPHQL</button>
+      <button class="filter-btn" data-cat="config">CONFIG</button>
+      <button class="filter-btn" data-cat="url">URLS</button>
+      <button class="filter-btn" data-cat="other">OTHER</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="findings-pane" id="findingsPane">
+      <div class="empty">
+        <div class="icon">⏳</div>
+        <h2>Loading results...</h2>
+      </div>
+    </div>
+    <div class="detail-pane" id="detailPane">
+      <div class="detail-header">
+        <h3>Finding Detail</h3>
+        <button class="detail-close" id="closeDetail">×</button>
+      </div>
+      <div class="detail-body" id="detailBody"></div>
+      <div class="detail-actions" id="detailActions"></div>
+    </div>
+  </div>
+
+  <script src="results.js"></script>
+</body>
+</html>
